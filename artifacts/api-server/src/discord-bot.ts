@@ -441,35 +441,27 @@ async function refreshRunningBoard(guild: Guild) {
 }
 
 async function createTicket(guild: Guild, task: DiscordTask) {
-  const overwrites = [
-    { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-    {
-      id: task.requesterId,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-        PermissionFlagsBits.AttachFiles,
-      ],
-    },
-    ...staffRoleIds(guild).map((id) => ({
-      id,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-        PermissionFlagsBits.ManageMessages,
-      ],
-    })),
-  ];
-  const channel = await guild.channels.create({
-    name: `ticket-${cleanChannelName(task.teamName, `task-${task.id}`)}-${task.id}`,
-    type: ChannelType.GuildText,
-    permissionOverwrites: overwrites,
-    topic: `Ticket nhận nhiệm vụ #${task.id}`,
+  const settings = await getSettings(guild.id);
+  if (!settings?.receiveChannelId) {
+    throw new Error("Kênh nhận nhiệm vụ chưa được cấu hình.");
+  }
+  const parent = await guild.channels.fetch(settings.receiveChannelId);
+  if (!parent || parent.type !== ChannelType.GuildText) {
+    throw new Error("Kênh nhận nhiệm vụ không tồn tại hoặc không phải kênh text.");
+  }
+  const thread = await parent.threads.create({
+    name: `ticket-${cleanChannelName(task.teamName, `task-${task.id}`)}`.slice(0, 100),
+    type: ChannelType.PrivateThread,
+    autoArchiveDuration: 10080,
+    invitable: false,
+    reason: `Ticket nhận nhiệm vụ #${task.id}`,
   });
-  await channel.send({
-    content: `<@${task.requesterId}>`,
+  for (const memberId of task.memberIds) {
+    await thread.members.add(memberId).catch(() => undefined);
+  }
+  const teamMentions = [...new Set(task.memberIds)].map((memberId) => `<@${memberId}>`).join(" ");
+  await thread.send({
+    content: teamMentions || `<@${task.requesterId}>`,
     embeds: [
       new EmbedBuilder()
         .setColor(0x5865f2)
@@ -490,14 +482,14 @@ async function createTicket(guild: Guild, task: DiscordTask) {
   });
   await db
     .update(discordTasks)
-    .set({ ticketChannelId: channel.id, updatedAt: new Date() })
+    .set({ ticketChannelId: thread.id, updatedAt: new Date() })
     .where(eq(discordTasks.id, task.id));
 }
 
 async function closeTicket(guild: Guild, task: DiscordTask, message: string) {
   if (!task.ticketChannelId) return;
   const channel = await guild.channels.fetch(task.ticketChannelId).catch(() => null);
-  if (!channel || channel.type !== ChannelType.GuildText) return;
+  if (!channel || !(channel.type === ChannelType.GuildText || channel.isThread())) return;
   await channel.send({ content: message }).catch(() => undefined);
   setTimeout(() => void channel.delete("Ticket đã được xử lý").catch(() => undefined), 5000);
 }
