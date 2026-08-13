@@ -576,7 +576,7 @@ async function completeTask(guild: Guild, task: DiscordTask, actor: string) {
     await thread.send(`✅ Nhiệm vụ đã được Admin/Mod <@${actor}> xác nhận **ĐÃ HOÀN THÀNH**!`).catch(
       () => undefined,
     );
-    await thread.setArchived(true).catch(() => undefined);
+    await thread.delete("Nhiệm vụ đã hoàn thành").catch(() => undefined);
   }
   const updated = (await getTask(task.id)) ?? task;
   await sendHistory(guild, updated, "COMPLETED");
@@ -626,7 +626,11 @@ async function finishTask(guild: Guild, task: DiscordTask, status: "FAILED" | "C
           : "❌ Nhiệm vụ đã bị hủy bởi Admin/Mod.",
       )
       .catch(() => undefined);
-    await thread.setArchived(true).catch(() => undefined);
+    if (status === "FAILED") {
+      await thread.delete("Nhiệm vụ đã thất bại").catch(() => undefined);
+    } else {
+      await thread.setArchived(true).catch(() => undefined);
+    }
   }
   await sendHistory(guild, { ...(await getTask(task.id) ?? task), status }, status);
   await refreshRunningBoard(guild);
