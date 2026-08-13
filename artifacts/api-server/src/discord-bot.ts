@@ -41,6 +41,7 @@ const HISTORY_CHANNEL = "📜・lịch-sử-nhiệm-vụ";
 const CATEGORY_NAME = "🎯 HỆ THỐNG NHIỆM VỤ";
 const INACTIVITY_MS = 2 * 24 * 60 * 60 * 1000;
 const MAINTENANCE_MS = 15 * 60 * 1000;
+const OVERDUE_REMINDER_CHANNEL_ID = "1438566884739121293";
 const TASK_ILLUSTRATION_PATH = path.resolve(__dirname, "../assets/task-illustration.gif");
 const TASK_ILLUSTRATION_NAME = "task-illustration.gif";
 
@@ -691,9 +692,9 @@ async function runMaintenance(client: Client) {
         if (thread?.isThread()) {
           await thread.send(`⚠️ Nhiệm vụ #${task.id} đã **QUÁ HẠN**. Admin/Mod cần kiểm tra.`).catch(() => undefined);
         }
-        const systemChannel = guild.systemChannel;
-        if (systemChannel?.isTextBased()) {
-          await systemChannel
+        const reminderChannel = await guild.channels.fetch(OVERDUE_REMINDER_CHANNEL_ID).catch(() => null);
+        if (reminderChannel?.isTextBased()) {
+          await reminderChannel
             .send(`⚠️ Nhiệm vụ #${task.id} của đội **${task.teamName}** đã quá deadline.`)
             .catch(() => undefined);
         }
