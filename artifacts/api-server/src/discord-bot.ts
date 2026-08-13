@@ -460,8 +460,12 @@ async function createTicket(guild: Guild, task: DiscordTask) {
     await thread.members.add(memberId).catch(() => undefined);
   }
   const teamMentions = [...new Set(task.memberIds)].map((memberId) => `<@${memberId}>`).join(" ");
+  const staffMentions = [
+    `<@${guild.ownerId}>`,
+    ...staffRoleIds(guild).map((roleId) => `<@&${roleId}>`),
+  ].join(" ");
   await thread.send({
-    content: teamMentions || `<@${task.requesterId}>`,
+    content: [teamMentions || `<@${task.requesterId}>`, staffMentions].filter(Boolean).join(" "),
     embeds: [
       new EmbedBuilder()
         .setColor(0x5865f2)
